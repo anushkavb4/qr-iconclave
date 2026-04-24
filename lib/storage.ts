@@ -6,6 +6,7 @@ export type Registration = {
   id: string;
   name: string;
   phone: string;
+  eventName: string;
   createdAt: string;
 };
 
@@ -19,19 +20,24 @@ let schemaReady: Promise<void> | null = null;
 
 async function ensureSchema(): Promise<void> {
   if (!schemaReady) {
-    schemaReady = sql`
-      CREATE TABLE IF NOT EXISTS registrations (
-        id UUID PRIMARY KEY,
-        name TEXT NOT NULL,
-        phone TEXT NOT NULL UNIQUE,
-        created_at TIMESTAMPTZ NOT NULL
-      )
-    `
-      .then(() => undefined)
-      .catch((err) => {
-        schemaReady = null;
-        throw err;
-      });
+    schemaReady = (async () => {
+      await sql`
+        CREATE TABLE IF NOT EXISTS registrations (
+          id UUID PRIMARY KEY,
+          name TEXT NOT NULL,
+          phone TEXT NOT NULL UNIQUE,
+          created_at TIMESTAMPTZ NOT NULL
+        )
+      `;
+      // Backfill-safe migration for existing deployments.
+      await sql`
+        ALTER TABLE registrations
+        ADD COLUMN IF NOT EXISTS event_name TEXT NOT NULL DEFAULT ''
+      `;
+    })().catch((err) => {
+      schemaReady = null;
+      throw err;
+    });
   }
   return schemaReady;
 }
@@ -42,12 +48,14 @@ async function pgReadAll(): Promise<Registration[]> {
     id: string;
     name: string;
     phone: string;
+    event_name: string;
     created_at: Date;
-  }>`SELECT id, name, phone, created_at FROM registrations ORDER BY created_at DESC`;
+  }>`SELECT id, name, phone, event_name, created_at FROM registrations ORDER BY created_at DESC`;
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     phone: r.phone,
+    eventName: r.event_name,
     createdAt: new Date(r.created_at).toISOString(),
   }));
 }
@@ -62,8 +70,8 @@ async function pgExistsByPhone(phone: string): Promise<boolean> {
 async function pgAppend(entry: Registration): Promise<void> {
   await ensureSchema();
   await sql`
-    INSERT INTO registrations (id, name, phone, created_at)
-    VALUES (${entry.id}, ${entry.name}, ${entry.phone}, ${entry.createdAt})
+    INSERT INTO registrations (id, name, phone, event_name, created_at)
+    VALUES (${entry.id}, ${entry.name}, ${entry.phone}, ${entry.eventName}, ${entry.createdAt})
   `;
 }
 

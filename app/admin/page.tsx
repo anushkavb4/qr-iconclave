@@ -41,11 +41,11 @@ export default function AdminPage() {
   }, [token]);
 
   function downloadCsv() {
-    const header = "id,name,phone,createdAt\n";
+    const header = "id,name,phone,eventName,createdAt\n";
     const body = rows
       .map((r) =>
-        [r.id, r.name, r.phone, r.createdAt]
-          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        [r.id, r.name, r.phone, r.eventName, r.createdAt]
+          .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
           .join(",")
       )
       .join("\n");
@@ -120,6 +120,7 @@ export default function AdminPage() {
                   <th>#</th>
                   <th>Name</th>
                   <th>Phone</th>
+                  <th>Event</th>
                   <th>Registered at</th>
                 </tr>
               </thead>
@@ -129,6 +130,7 @@ export default function AdminPage() {
                     <td>{i + 1}</td>
                     <td>{r.name}</td>
                     <td>{r.phone}</td>
+                    <td>{r.eventName || "—"}</td>
                     <td>{new Date(r.createdAt).toLocaleString()}</td>
                   </tr>
                 ))}
